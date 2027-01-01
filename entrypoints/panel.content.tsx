@@ -4,7 +4,12 @@ import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { Scanner } from "../src/Scanner";
 import { checkout } from "../src/checkout";
-import { normalize } from "../src/engine";
+import {
+	bundled,
+	merchantFeed,
+	candidates,
+	type Offer,
+} from "../src/discovery";
 export default defineContentScript({
 	registration: "runtime",
 	matches: [],
@@ -58,10 +63,35 @@ export default defineContentScript({
 				const [mini, setMini] = useState(false);
 				const [busy, setBusy] = useState(false);
 				const [text, setText] = useState("");
-				const codes = normalize([
-					...memory,
-					...text.split(/[\s,]+/).map((code) => ({ code })),
-				]);
+				const [region, setRegion] = useState("");
+				const [publicOffers, setOffers] = useState<Offer[]>([]);
+				const [status, setStatus] = useState("");
+				const [eligible, setEligible] = useState(false);
+				const official = bundled(location.hostname, region);
+				const published = [...official, ...publicOffers];
+				const codes = candidates(
+					memory.filter((x) => x.code !== "NEW20"),
+					text,
+					eligible ? published : [],
+				);
+				const available = document.querySelector(
+					'link[rel="scoutmycart"][href="/.well-known/scoutmycart.json"]',
+				);
+				async function discover() {
+					setStatus("Loading…");
+					try {
+						const found = await merchantFeed(location.origin, region);
+						setOffers(found);
+						setEligible(false);
+						setStatus(
+							found.length
+								? "Merchant offers loaded"
+								: "No published offers for this region",
+						);
+					} catch {
+						setStatus("Merchant feed unavailable. Local codes still work.");
+					}
+				}
 				return (
 					<section className={prefs.light ? "light" : ""}>
 						<header>
@@ -110,6 +140,69 @@ export default defineContentScript({
 												});
 										}}
 									/>
+									<details>
+										<summary>Sources · {memory.length} local successes</summary>
+										<p>
+											Up to 40 distinct candidates. Personal codes stay on this
+											device and are tested only at this store.
+										</p>
+										<label>
+											Country code{" "}
+											<input
+												disabled={busy || status === "Loading…"}
+												maxLength={2}
+												placeholder="US"
+												value={region}
+												onChange={(event) => {
+													setRegion(
+														event.target.value
+															.toUpperCase()
+															.replace(/[^A-Z]/g, ""),
+													);
+													setEligible(false);
+													setOffers([]);
+													setStatus("");
+												}}
+											/>
+										</label>
+										{available && (
+											<button
+												type="button"
+												disabled={busy || status === "Loading…"}
+												onClick={discover}
+											>
+												Load public offers from this store
+											</button>
+										)}
+										<p role="status">{status}</p>
+										{!published.length && (
+											<p>No bundled offers for this store and region.</p>
+										)}
+										{published.map((o) => (
+											<p key={o.url + o.code}>
+												<a
+													style={{ color: "inherit" }}
+													href={o.url}
+													target="_blank"
+													rel="noreferrer"
+												>
+													{o.source} · {o.date}
+												</a>{" "}
+												· {o.code} ({o.region}) {o.terms}
+											</p>
+										))}
+										{!!published.length && (
+											<label>
+												<input
+													disabled={busy}
+													type="checkbox"
+													checked={eligible}
+													onChange={(e) => setEligible(e.target.checked)}
+												/>
+												Include these public offers. I meet the terms.
+											</label>
+										)}
+									</details>
 								</>
 							) : (
 								<p>
