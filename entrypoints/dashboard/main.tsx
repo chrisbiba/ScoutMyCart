@@ -1,3 +1,4 @@
+import { Setup } from "../../src/Assistant";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import {
@@ -85,6 +86,8 @@ function Dashboard() {
 		if (registrations.length)
 			await browser.scripting.unregisterContentScripts();
 		const grants = await browser.permissions.getAll();
+		if (grants.permissions?.includes("nativeMessaging"))
+			await browser.permissions.remove({ permissions: ["nativeMessaging"] });
 		if (grants.origins?.length)
 			await browser.permissions.remove({ origins: grants.origins });
 		await browser.storage.local.clear();
@@ -245,6 +248,7 @@ function Dashboard() {
 					</article>
 				))}
 			</div>
+			<Setup />
 			<h2>Local data</h2>
 			<p>
 				Exports include personal codes and stores. Keep them private. Import

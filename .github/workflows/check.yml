@@ -17,3 +17,25 @@ jobs:
       - run: npm run build && npm run zip
       - run: npx --no-install playwright install chromium
       - run: npm run e2e
+  companion:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: python -m pip install --only-binary=:all: -r companion/requirements.txt
+      - run: python -m unittest discover -s companion
+      - run: python -m PyInstaller --onefile --collect-all keyring --name scoutmycart-host companion/host.py
+      - run: ./dist/scoutmycart-host self-test
+      - uses: actions/upload-artifact@v6
+        with:
+          name: companion-${{ matrix.os }}
+          path: dist/scoutmycart-host*
+          if-no-files-found: error

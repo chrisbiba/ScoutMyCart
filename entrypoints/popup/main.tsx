@@ -129,6 +129,15 @@ async function init() {
 							Quick and Deep work offline. AI is optional and requires a
 							separate companion.
 						</p>
+						<button
+							type="button"
+							onClick={() => {
+								finish();
+								browser.tabs.create({ url: "dashboard.html#assistant" });
+							}}
+						>
+							Set up optional AI
+						</button>
 						<button type="button" onClick={finish}>
 							Skip
 						</button>

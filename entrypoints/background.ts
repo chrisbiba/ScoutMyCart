@@ -3,6 +3,19 @@ import { update } from "../src/local";
 export default defineBackground(() => {
 	browser.runtime.onMessage.addListener((message, sender) => {
 		if (
+			message?.type !== "discover" ||
+			!sender.url ||
+			new URL(sender.url).hostname !== message.request?.site
+		)
+			return;
+		return browser.runtime
+			.sendNativeMessage("org.scoutmycart.local", message.request)
+			.catch(() => ({
+				error: "Companion unavailable. Check installation and permission.",
+			}));
+	});
+	browser.runtime.onMessage.addListener((message, sender) => {
+		if (
 			message?.type === "save" &&
 			sender.url &&
 			new URL(sender.url).hostname === message.item?.site

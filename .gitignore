@@ -9,3 +9,7 @@ test-results/
 *.zip
 *.log
 *.pem
+
+__pycache__/
+*.spec
+build/

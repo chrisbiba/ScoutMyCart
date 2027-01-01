@@ -5,6 +5,7 @@ export default defineConfig({
 	manifest: {
 		name: "ScoutMyCart",
 		permissions: ["storage", "activeTab", "scripting"],
+		optional_permissions: ["nativeMessaging"],
 		optional_host_permissions: ["https://*/*"],
 		commands: {
 			_execute_action: { suggested_key: { default: "Alt+Shift+S" } },
