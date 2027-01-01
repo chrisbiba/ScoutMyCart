@@ -25,6 +25,13 @@ test("loads MV3 and recalculates offline", async () => {
 		await demo.getByLabel("Coupon").fill("EXTRA889");
 		await demo.getByText("Apply", { exact: true }).click();
 		await expect(demo.locator("output")).toHaveText("€86.99");
+		await demo.getByText("Reset demo").click();
+		await demo.getByText("Deep", { exact: true }).click();
+		await expect(demo.getByText(/Best verified/)).toBeVisible({
+			timeout: 20000,
+		});
+		await expect(demo.locator("output")).toHaveText("€80.09");
+		await expect(demo.getByText(/Saved €15.79/)).toBeVisible();
 		expect(requests).toEqual([]);
 	} finally {
 		await context.close();

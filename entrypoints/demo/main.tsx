@@ -1,5 +1,7 @@
 import { createRoot } from "react-dom/client";
-import { useState } from "react";
+import { Scanner } from "../../src/Scanner";
+import type { Store } from "../../src/engine";
+import { useState, useRef } from "react";
 import { applyOffer, invoice } from "../../src/demo";
 import "../../src/base.css";
 const euro = (amount: number) => `€${(amount / 100).toFixed(2)}`;
@@ -10,20 +12,60 @@ function Demo() {
 	const [status, setStatus] = useState("");
 	const [revision, setRevision] = useState(0);
 	const { shipping, subtotal, due } = invoice(active);
-	function apply() {
-		if (busy) return;
-		setBusy(true);
-		const next = applyOffer(active, code.trim().toUpperCase());
-		setTimeout(() => {
-			setStatus(next === active ? "Rejected" : "Accepted");
-			setRevision((n) => n + 1);
-			setTimeout(() => {
-				setActive(next);
-				setBusy(false);
-				setCode("");
-			}, 300);
-		}, 150);
+	const [scanning, setScanning] = useState(false);
+	const live = useRef({ active, revision: 0, settled: true });
+	const store: Store = {
+		delay: 150,
+		canRestore: () => true,
+		async read() {
+			const { active, revision, settled } = live.current;
+			return {
+				cart: "packs-2",
+				currency: "EUR",
+				digits: 2,
+				offers: active,
+				revision: String(revision),
+				settled,
+				...invoice(active),
+			};
+		},
+		async change(action, value, before) {
+			const state = live.current;
+			if (!state.settled || String(state.revision) !== before.revision)
+				throw Error("Checkout is busy");
+			state.settled = false;
+			setBusy(true);
+			const next =
+				action === "apply"
+					? applyOffer(state.active, value)
+					: state.active.filter((x) => x !== value);
+			await new Promise((resolve) => setTimeout(resolve, 150));
+			setStatus(next === state.active ? "Rejected" : "Accepted");
+			setRevision(++state.revision);
+			await new Promise((resolve) => setTimeout(resolve, 300));
+			state.active = next;
+			state.settled = true;
+			setActive(next);
+			setBusy(false);
+			setCode("");
+			return this.read();
+		},
+	};
+	async function apply() {
+		if (!busy && !scanning)
+			await store.change(
+				"apply",
+				code.trim().toUpperCase(),
+				await store.read(),
+			);
 	}
+	const codes = ["EXPIRED", "BIG30", "EXTRA889", "SAME889", "SHIPFREE"].map(
+		(code) => ({
+			code,
+			stackable: true,
+			group: code === "SHIPFREE" ? "shipping" : "item",
+		}),
+	);
 	return (
 		<section aria-busy={busy}>
 			<p className="text-emerald-300">Offline demo · Alder Goods</p>
@@ -40,10 +82,10 @@ function Demo() {
 					aria-label="Coupon"
 					placeholder="Coupon"
 					value={code}
-					disabled={busy}
+					disabled={busy || scanning}
 					onChange={(event) => setCode(event.target.value)}
 				/>
-				<button type="button" disabled={busy} onClick={apply}>
+				<button type="button" disabled={busy || scanning} onClick={apply}>
 					Apply
 				</button>
 			</div>
@@ -53,9 +95,14 @@ function Demo() {
 			<p className="my-4">
 				Try EXTRA889, SAME889 or SHIPFREE. BIG30 replaces PAIR.
 			</p>
-			<button type="button" disabled={busy} onClick={() => location.reload()}>
+			<button
+				type="button"
+				disabled={busy || scanning}
+				onClick={() => location.reload()}
+			>
 				Reset demo
 			</button>
+			<Scanner store={store} codes={codes} cart="demo" onBusy={setScanning} />
 		</section>
 	);
 }
