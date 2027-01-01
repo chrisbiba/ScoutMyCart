@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import struct
 import sys
-from account import Failure, disconnect, login, put
+from account import Failure, disconnect, login, put, native_backend
 from providers import PROVIDERS, discover
 
 NAME = "org.scoutmycart.local"
@@ -108,7 +108,7 @@ def main(args):
                 config["key"] = secret.strip()
             put(provider, config)
         case ["self-test"]:
-            print("ScoutMyCart native host ready")
+            print("ScoutMyCart native host ready with", native_backend().__module__)
         case _:
             raise Failure("Use install, configure, login, disconnect, uninstall or self-test")
 

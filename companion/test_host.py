@@ -70,5 +70,34 @@ class CompanionTests(unittest.TestCase):
             self.assertEqual(result["order"], ["B", "A"])
 
 
+class NetworkErrors(unittest.TestCase):
+    def test_denial_and_throttling_do_not_surface_raw_errors(self):
+        for status, expected in ((401, "Access denied"), (403, "Access denied"), (429, "Rate")):
+            opener = Mock()
+            opener.open.side_effect = account.HTTPError(URL, status, "private provider detail", {}, None)
+            with patch("account.urllib.request.build_opener", return_value=opener):
+                with self.assertRaisesRegex(Failure, expected) as caught:
+                    account.request(URL, {"query": "fixture"})
+                self.assertNotIn("private", str(caught.exception))
+                self.assertEqual(opener.open.call_count, 1)
+
+    def test_plan_search_requires_a_listed_model_and_streamed_citations(self):
+        with patch("providers.get", return_value={"client_id": "id"}), \
+             patch("providers.access", return_value="fixture"), patch("providers.request") as request:
+            request.return_value = {"models": []}
+            with self.assertRaisesRegex(Failure, "eligible"):
+                discover({**MESSAGE, "provider": "chatgpt"})
+            request.side_effect = [
+                {"models": [{"slug": "fixture", "visibility": "list"}]},
+                {"output": [{"type": "message", "content": [
+                    {"text": LINE, "annotations": [{"type": "url_citation", "url": URL}]}]}]},
+            ]
+            self.assertEqual(discover({**MESSAGE, "provider": "chatgpt"})["offers"][0]["code"], "PUBLIC")
+            body = request.call_args.args[1]
+            self.assertFalse(body["store"])
+            self.assertTrue(body["stream"])
+            self.assertTrue(request.call_args.kwargs["stream"])
+
+
 if __name__ == "__main__":
     unittest.main()

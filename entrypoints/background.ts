@@ -1,18 +1,16 @@
+import { forwardDiscovery } from "../src/native";
 import { record } from "../src/history";
 import { update } from "../src/local";
 export default defineBackground(() => {
 	browser.runtime.onMessage.addListener((message, sender) => {
-		if (
-			message?.type !== "discover" ||
-			!sender.url ||
-			new URL(sender.url).hostname !== message.request?.site
-		)
+		if (message?.type !== "discover" || !sender.url || sender.frameId !== 0)
 			return;
-		return browser.runtime
-			.sendNativeMessage("org.scoutmycart.local", message.request)
-			.catch(() => ({
-				error: "Companion unavailable. Check installation and permission.",
-			}));
+		return forwardDiscovery(message.request, sender.url, {
+			enabled: () =>
+				browser.permissions.contains({ permissions: ["nativeMessaging"] }),
+			send: (request) =>
+				browser.runtime.sendNativeMessage("org.scoutmycart.local", request),
+		});
 	});
 	browser.runtime.onMessage.addListener((message, sender) => {
 		if (

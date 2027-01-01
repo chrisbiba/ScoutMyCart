@@ -12,7 +12,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.error import HTTPError
 
 import jwt
-import keyring
+import sys
+import storage
 
 ISSUER = "https://auth.openai.com"
 AUTH = ISSUER + "/api/accounts/"
@@ -51,6 +52,7 @@ def request(url, data=None, headers=None, form=False, stream=False):
                 raise Failure("Incomplete response")
             return json.loads(raw) if raw else {}
     except HTTPError as exc:
+        exc.close()
         if exc.code in (401, 403):
             raise Failure("Access denied. Reconnect or check workspace policy.") from None
         if exc.code == 429:
@@ -58,22 +60,32 @@ def request(url, data=None, headers=None, form=False, stream=False):
         raise Failure("Provider rejected request. Check model and search availability.") from None
 
 
+def native_backend():
+    if sys.platform == "win32":
+        from keyring.backends.Windows import WinVaultKeyring as Backend
+    elif sys.platform == "darwin":
+        from keyring.backends.macOS import Keyring as Backend
+    else:
+        from keyring.backends.SecretService import Keyring as Backend
+    return Backend
+
+
 def vault():
-    backend = keyring.get_keyring()
-    if type(backend).__module__ not in (
-        "keyring.backends.macOS", "keyring.backends.Windows", "keyring.backends.SecretService"
-    ):
-        raise Failure("Unlock the operating system credential store")
-    return backend
+    try:
+        backend = native_backend()
+        if backend.priority > 0:
+            return backend()
+    except Exception:
+        pass
+    raise Failure("Unlock the operating system credential store")
 
 
 def get(name):
-    value = vault().get_password(SERVICE, name)
-    return json.loads(value) if value else {}
+    return storage.read(vault(), SERVICE, name)
 
 
 def put(name, value):
-    vault().set_password(SERVICE, name, json.dumps(value))
+    storage.write(vault(), SERVICE, name, value)
 
 
 def grant(client, **params):
@@ -81,7 +93,8 @@ def grant(client, **params):
 
 
 def check_callback(query, state, previous):
-    if not secrets.compare_digest(query.get("state", ""), state) or "error" in query:
+    if (query.get("iss", ISSUER) != ISSUER or not secrets.compare_digest(query.get("state", ""), state)
+            or "error" in query):
         raise Failure("Sign-in denied or invalid state")
     client = query.get("client_id", previous)
     if not client or client == "dynamic_agent_client" or (previous and previous != client):
@@ -155,7 +168,7 @@ def save_session(tokens, client, subject):
 
 def access():
     session = get("chatgpt")
-    if not session or PLAN not in session["scope"].split():
+    if not session or not {PLAN, "resource.invoke"}.issubset(session["scope"].split()):
         raise Failure("Continue with ChatGPT in the companion first")
     if session["expires"] < time.time()+60:
         tokens = grant(session["client_id"], grant_type="refresh_token", refresh_token=session["refresh"])
@@ -175,4 +188,4 @@ def disconnect(name):
             request(AUTH+"oauth/revoke", dict(token=session["refresh"], token_type_hint="refresh_token",
                                              client_id=session["client_id"]), form=True)
     finally:
-        vault().delete_password(SERVICE, name)
+        storage.remove(vault(), SERVICE, name)
