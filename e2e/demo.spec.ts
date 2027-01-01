@@ -1,0 +1,32 @@
+import { resolve } from "node:path";
+import { chromium, expect, test } from "@playwright/test";
+test("loads MV3 and recalculates offline", async () => {
+	const path = resolve(".output/chrome-mv3");
+	const context = await chromium.launchPersistentContext("", {
+		channel: "chromium",
+		chromiumSandbox: true,
+		args: [`--disable-extensions-except=${path}`, `--load-extension=${path}`],
+	});
+	try {
+		const worker =
+			context.serviceWorkers()[0] ??
+			(await context.waitForEvent("serviceworker"));
+		const popup = await context.newPage();
+		const requests: string[] = [];
+		await context.route(/^https?:/, (route) => {
+			requests.push(route.request().url());
+			return route.abort();
+		});
+		await popup.goto(new URL("/popup.html", worker.url()).href);
+		const opened = context.waitForEvent("page");
+		await popup.getByText("Open checkout demo").click();
+		const demo = await opened;
+		await expect(demo.locator("output")).toHaveText("€95.88");
+		await demo.getByLabel("Coupon").fill("EXTRA889");
+		await demo.getByText("Apply", { exact: true }).click();
+		await expect(demo.locator("output")).toHaveText("€86.99");
+		expect(requests).toEqual([]);
+	} finally {
+		await context.close();
+	}
+});
