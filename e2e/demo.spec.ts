@@ -18,6 +18,8 @@ test("loads MV3 and recalculates offline", async () => {
 			return route.abort();
 		});
 		await popup.goto(new URL("/popup.html", worker.url()).href);
+		for (const label of ["Get started", "Use manual access", "Skip"])
+			await popup.getByText(label, { exact: true }).click();
 		const opened = context.waitForEvent("page");
 		await popup.getByText("Open checkout demo").click();
 		const demo = await opened;
