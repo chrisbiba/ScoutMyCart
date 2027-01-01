@@ -1,0 +1,36 @@
+main {
+	max-width: 860px;
+}
+.cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+	gap: 16px;
+}
+article {
+	border: 1px solid #737373;
+	border-radius: 16px;
+	padding: 20px;
+	line-height: 1.9;
+	margin-bottom: 8px;
+}
+article h2 {
+	font-size: 30px;
+	color: #34d399;
+}
+.light article h2 {
+	color: #065f46;
+}
+button {
+	margin: 4px;
+}
+meter {
+	display: block;
+	width: 100%;
+	accent-color: #34d399;
+}
+select {
+	background: #fff;
+	color: #101010;
+	padding: 6px;
+	border-radius: 6px;
+}

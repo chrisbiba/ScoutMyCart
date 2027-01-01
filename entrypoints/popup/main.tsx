@@ -142,6 +142,14 @@ async function init() {
 						Open checkout demo
 					</button>
 				)}
+				{step === 3 && (
+					<button
+						type="button"
+						onClick={() => browser.tabs.create({ url: "dashboard.html" })}
+					>
+						Dashboard
+					</button>
+				)}
 				<p role="status">{notice}</p>
 			</>
 		);
