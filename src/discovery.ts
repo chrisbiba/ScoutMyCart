@@ -161,3 +161,19 @@ export async function merchantFeed(origin: string, region: string) {
 	if (data.allowCouponTesting !== true) throw Error("No permission");
 	return parseOffers(data.offers, region, origin, "Merchant feed");
 }
+
+export type Selection = { offers: Offer[]; ranked: boolean; eligible: boolean };
+export function selection(offers: Offer[] = [], ranked = false): Selection {
+	return { offers, ranked, eligible: false };
+}
+
+// Country changes and feed refreshes replace the list, even after a round trip.
+export function acceptAssistant(
+	current: Selection,
+	requested: Offer[],
+	offers: Offer[],
+	ranking: boolean,
+): Selection {
+	if (current.offers !== requested) return current;
+	return selection(offers, ranking || current.ranked);
+}

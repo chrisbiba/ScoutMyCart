@@ -11,7 +11,8 @@ import {
 	remembered,
 	merchantFeed,
 	candidates,
-	type Offer,
+	selection,
+	acceptAssistant,
 } from "../src/discovery";
 export default defineContentScript({
 	registration: "runtime",
@@ -62,9 +63,10 @@ export default defineContentScript({
 				const [busy, setBusy] = useState(false);
 				const [text, setText] = useState("");
 				const [region, setRegion] = useState("");
-				const [publicOffers, setOffers] = useState<Offer[]>([]);
+				const [choice, setChoice] = useState(() => selection());
+				const { offers: publicOffers, eligible, ranked } = choice;
 				const [status, setStatus] = useState("");
-				const [eligible, setEligible] = useState(false);
+
 				const memory = remembered(data.entries, location.hostname, region);
 				const official = bundled(location.hostname, region);
 				const published = [...official, ...publicOffers];
@@ -76,11 +78,12 @@ export default defineContentScript({
 					setStatus("Loading…");
 					try {
 						const found = await merchantFeed(location.origin, region);
-						setOffers((existing) => [
-							...found,
-							...existing.filter((x) => x.source !== "Merchant feed"),
-						]);
-						setEligible(false);
+						setChoice((existing) =>
+							selection([
+								...found,
+								...existing.offers.filter((x) => x.source !== "Merchant feed"),
+							]),
+						);
 						setStatus(
 							found.length
 								? "Merchant offers loaded"
@@ -130,7 +133,8 @@ export default defineContentScript({
 												location.hostname,
 												mode === "Deep" &&
 													eligible &&
-													publicOffers.some((o) => o.source === "Web search")
+													(ranked ||
+														publicOffers.some((o) => o.source === "Web search"))
 													? "AI"
 													: mode,
 												result,
@@ -173,8 +177,7 @@ export default defineContentScript({
 											setRegion(
 												event.target.value.toUpperCase().replace(/[^A-Z]/g, ""),
 											);
-											setEligible(false);
-											setOffers([]);
+											setChoice(selection());
 											setStatus("");
 										}}
 									/>
@@ -211,7 +214,9 @@ export default defineContentScript({
 											disabled={busy}
 											type="checkbox"
 											checked={eligible}
-											onChange={(e) => setEligible(e.target.checked)}
+											onChange={(e) =>
+												setChoice({ ...choice, eligible: e.target.checked })
+											}
 										/>
 										Include these public offers. I meet the terms.
 									</label>
@@ -222,10 +227,11 @@ export default defineContentScript({
 										region={region}
 										offers={publicOffers}
 										disabled={busy}
-										accept={(offers) => {
-											setOffers(offers);
-											setEligible(false);
-										}}
+										accept={(offers, ranking) =>
+											setChoice((current) =>
+												acceptAssistant(current, publicOffers, offers, ranking),
+											)
+										}
 									/>
 								)}
 							</details>

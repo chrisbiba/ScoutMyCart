@@ -1,6 +1,8 @@
 import { test, expect, vi } from "vitest";
 import {
 	remembered,
+	selection,
+	acceptAssistant,
 	bundled,
 	parseOffers,
 	candidates,
@@ -105,4 +107,24 @@ test("ranks successful public or user codes by domain, region, recency and wins"
 	]);
 	expect(bundled("everloom.uk", "GB")[0]?.code).toBe("WELCOME10");
 	expect(bundled("everloom.uk", "DE")).toEqual([]);
+});
+test("discards delayed assistant replies after a country change or feed refresh", () => {
+	const request = selection();
+	const results = bundled("everloom.uk", "GB");
+	const changed = selection(bundled("www.iherb.com", "CA"));
+	expect(acceptAssistant(changed, request.offers, results, false)).toBe(
+		changed,
+	);
+	const cleared = selection();
+	expect(acceptAssistant(cleared, request.offers, results, false)).toBe(
+		cleared,
+	);
+	const selected = { ...changed, eligible: true };
+	expect(
+		acceptAssistant(selected, changed.offers, changed.offers, true),
+	).toEqual({
+		offers: changed.offers,
+		eligible: false,
+		ranked: true,
+	});
 });
