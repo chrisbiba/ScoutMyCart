@@ -4,6 +4,11 @@ export default defineConfig({
 	modules: ["@wxt-dev/module-react"],
 	manifest: {
 		name: "ScoutMyCart",
+		permissions: ["storage", "activeTab", "scripting"],
+		optional_host_permissions: ["https://*/*"],
+		commands: {
+			_execute_action: { suggested_key: { default: "Alt+Shift+S" } },
+		},
 		description: "Compare final checkout totals with coupons.",
 	},
 	vite: () => ({

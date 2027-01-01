@@ -31,10 +31,55 @@ button {
 	cursor: pointer;
 	font-weight: 600;
 }
-button:disabled {
+:where(button:disabled) {
 	opacity: 0.6;
 }
 :focus-visible {
 	outline: 3px solid #60a5fa;
 	outline-offset: 3px;
+}
+body.light {
+	background: #fafafa;
+	color: #151515;
+}
+.light svg {
+	color: #065f46;
+}
+header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+:where(header) button {
+	background: none;
+	border: none;
+}
+.logo {
+	position: relative;
+}
+.logo svg + svg {
+	position: absolute;
+	top: 2px;
+	left: 8px;
+}
+main {
+	display: grid;
+	gap: 14px;
+	overflow-wrap: anywhere;
+	font-size: 15px;
+}
+h2 {
+	font-size: 20px;
+	font-weight: 600;
+}
+button {
+	transition: filter 0.15s;
+}
+:where(button:hover) {
+	filter: brightness(0.9);
+}
+@media (prefers-reduced-motion: reduce) {
+	button {
+		transition: none;
+	}
 }
