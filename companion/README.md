@@ -5,6 +5,11 @@ The host accepts one registered extension ID per browser. Keep the executable
 in a permanent personal folder. Copy your ID from Dashboard. An unpacked
 extension moved to another path can get a different ID.
 
+On Intel Macs, install Xcode command line tools, Rust and OpenSSL 3 before building.
+In the activated virtual environment run
+`OPENSSL_STATIC=1 OPENSSL_DIR="$(brew --prefix openssl@3)" python -m pip install --no-binary=cryptography cryptography==51.0.1`
+to build the pinned dependency first.
+
 To build from source use Python 3.14 in a virtual environment at the repo root.
 Run `python -m pip install --only-binary=:all: -r companion/requirements.txt`,
 `python -m unittest discover -s companion` and

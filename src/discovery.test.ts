@@ -1,5 +1,11 @@
 import { test, expect, vi } from "vitest";
-import { bundled, parseOffers, candidates, merchantFeed } from "./discovery";
+import {
+	remembered,
+	bundled,
+	parseOffers,
+	candidates,
+	merchantFeed,
+} from "./discovery";
 test("uses local sources independently and filters by region", () => {
 	expect(bundled("www.iherb.com", "GR")).toEqual([]);
 	expect(
@@ -69,4 +75,34 @@ test("remembered codes retain current merchant combination rules", () => {
 	expect(candidates([{ code: "ITEM" }], "item", approved)).toMatchObject([
 		{ code: "ITEM", stackable: true, group: "item" },
 	]);
+});
+test("ranks successful public or user codes by domain, region, recency and wins", () => {
+	const row = {
+		id: "a".repeat(64),
+		site: "shop.example",
+		region: "CA",
+		date: 1,
+		currency: "CAD",
+		digits: 2,
+		due: 100,
+		saved: 20,
+		mode: "Deep" as const,
+		trials: 2,
+		codes: ["A", "B"],
+		confirmed: false,
+	};
+	const entries = [
+		row,
+		{ ...row, codes: ["B"] },
+		{ ...row, date: 2, codes: ["C"] },
+		{ ...row, region: "US", codes: ["D"] },
+		{ ...row, site: "other.example", codes: ["E"] },
+	];
+	expect(remembered(entries, "shop.example", "CA").map((x) => x.code)).toEqual([
+		"C",
+		"B",
+		"A",
+	]);
+	expect(bundled("everloom.uk", "GB")[0]?.code).toBe("WELCOME10");
+	expect(bundled("everloom.uk", "DE")).toEqual([]);
 });

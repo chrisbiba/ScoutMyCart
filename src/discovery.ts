@@ -1,12 +1,50 @@
+import type { Entry } from "./history";
 import { normalize, type Candidate } from "./engine";
 export type Offer = Candidate & {
 	region: string;
 	terms: string;
 	url: string;
 	date: string;
-	source: "Merchant feed" | "Official help" | "Web search";
+	source: "Merchant feed" | "Official store" | "Official help" | "Web search";
 };
+export function remembered(entries: Entry[], site: string, region: string) {
+	const stats = new Map<string, { code: string; date: number; hits: number }>();
+	for (const entry of entries) {
+		if (
+			entry.site !== site ||
+			!entry.saved ||
+			(entry.region && entry.region !== region)
+		)
+			continue;
+		for (const code of new Set(entry.codes)) {
+			if (
+				(site === "everloom.uk" && code === "WELCOME10") ||
+				(["www.iherb.com", "iherb.com", "ca.iherb.com"].includes(site) &&
+					code === "NEW20")
+			)
+				continue;
+			const item = stats.get(code);
+			stats.set(code, {
+				code,
+				date: Math.max(entry.date, item?.date ?? 0),
+				hits: (item?.hits ?? 0) + 1,
+			});
+		}
+	}
+	return [...stats.values()].sort((a, b) => b.date - a.date || b.hits - a.hits);
+}
 export function bundled(site: string, region: string): Offer[] {
+	if (site === "everloom.uk" && region === "GB")
+		return [
+			{
+				code: "WELCOME10",
+				region,
+				terms: "10% off a first order. One redemption per customer.",
+				url: "https://everloom.uk/",
+				date: "2027-01-01",
+				source: "Official store",
+			},
+		];
 	if (
 		!["www.iherb.com", "iherb.com", "ca.iherb.com"].includes(site) ||
 		!["US", "CA"].includes(region)

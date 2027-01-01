@@ -7,6 +7,7 @@ import { Scanner } from "../src/Scanner";
 import { checkout } from "../src/checkout";
 import {
 	bundled,
+	remembered,
 	merchantFeed,
 	candidates,
 	type Offer,
@@ -34,10 +35,6 @@ export default defineContentScript({
 				supported = false;
 			}
 			if (!supported && !manual) return;
-			const memory = data.entries
-				.filter((x) => x.site === location.hostname && x.saved > 0)
-				.sort((a, b) => b.date - a.date)
-				.flatMap((x) => x.codes.map((code) => ({ code })));
 			if (host?.isConnected) return;
 			const wrapper = document.createElement("div");
 			host = wrapper;
@@ -68,13 +65,10 @@ export default defineContentScript({
 				const [publicOffers, setOffers] = useState<Offer[]>([]);
 				const [status, setStatus] = useState("");
 				const [eligible, setEligible] = useState(false);
+				const memory = remembered(data.entries, location.hostname, region);
 				const official = bundled(location.hostname, region);
 				const published = [...official, ...publicOffers];
-				const codes = candidates(
-					memory.filter((x) => x.code !== "NEW20"),
-					text,
-					eligible ? published : [],
-				);
+				const codes = candidates(memory, text, eligible ? published : []);
 				const available = document.querySelector(
 					'link[rel="scoutmycart"][href="/.well-known/scoutmycart.json"]',
 				);
@@ -82,7 +76,10 @@ export default defineContentScript({
 					setStatus("Loading…");
 					try {
 						const found = await merchantFeed(location.origin, region);
-						setOffers(found);
+						setOffers((existing) => [
+							...found,
+							...existing.filter((x) => x.source !== "Merchant feed"),
+						]);
 						setEligible(false);
 						setStatus(
 							found.length
@@ -137,6 +134,7 @@ export default defineContentScript({
 													? "AI"
 													: mode,
 												result,
+												region,
 											);
 											if (item)
 												await browser.runtime.sendMessage({
@@ -145,79 +143,6 @@ export default defineContentScript({
 												});
 										}}
 									/>
-									<details>
-										<summary>Sources · {memory.length} local successes</summary>
-										<p>
-											Up to 40 distinct candidates. Personal codes stay on this
-											device and are tested only at this store.
-										</p>
-										<label>
-											Country code{" "}
-											<input
-												disabled={busy || status === "Loading…"}
-												maxLength={2}
-												placeholder="US"
-												value={region}
-												onChange={(event) => {
-													setRegion(
-														event.target.value
-															.toUpperCase()
-															.replace(/[^A-Z]/g, ""),
-													);
-													setEligible(false);
-													setOffers([]);
-													setStatus("");
-												}}
-											/>
-										</label>
-										{available && (
-											<button
-												type="button"
-												disabled={busy || status === "Loading…"}
-												onClick={discover}
-											>
-												Load public offers from this store
-											</button>
-										)}
-										<p role="status">{status}</p>
-										{!published.length && (
-											<p>No bundled offers for this store and region.</p>
-										)}
-										{published.map((o) => (
-											<p key={o.url + o.code}>
-												<a
-													style={{ color: "inherit" }}
-													href={o.url}
-													target="_blank"
-													rel="noreferrer"
-												>
-													{o.source} · {o.date}
-												</a>{" "}
-												· {o.code} ({o.region}) {o.terms}
-											</p>
-										))}
-										{!!published.length && (
-											<label>
-												<input
-													disabled={busy}
-													type="checkbox"
-													checked={eligible}
-													onChange={(e) => setEligible(e.target.checked)}
-												/>
-												Include these public offers. I meet the terms.
-											</label>
-										)}
-										<Assistant
-											key={region}
-											region={region}
-											offers={publicOffers}
-											disabled={busy}
-											accept={(offers) => {
-												setOffers(offers);
-												setEligible(false);
-											}}
-										/>
-									</details>
 								</>
 							) : (
 								<p>
@@ -225,6 +150,85 @@ export default defineContentScript({
 									yourself and compare the final price including delivery.
 								</p>
 							)}
+							<details open={!supported || undefined}>
+								<summary>Sources · {memory.length} local successes</summary>
+								{memory.map((x) => (
+									<p key={x.code}>
+										{x.code} · {x.hits} successful carts ·{" "}
+										{new Date(x.date).toLocaleDateString()}
+									</p>
+								))}
+								<p>
+									Up to 40 distinct candidates. Personal codes stay on this
+									device and are tested only at this store.
+								</p>
+								<label>
+									Country code{" "}
+									<input
+										disabled={busy || status === "Loading…"}
+										maxLength={2}
+										placeholder="US"
+										value={region}
+										onChange={(event) => {
+											setRegion(
+												event.target.value.toUpperCase().replace(/[^A-Z]/g, ""),
+											);
+											setEligible(false);
+											setOffers([]);
+											setStatus("");
+										}}
+									/>
+								</label>
+								{available && (
+									<button
+										type="button"
+										disabled={busy || status === "Loading…"}
+										onClick={discover}
+									>
+										Load public offers from this store
+									</button>
+								)}
+								<p role="status">{status}</p>
+								{!published.length && (
+									<p>No bundled offers for this store and region.</p>
+								)}
+								{published.map((o) => (
+									<p key={o.url + o.code}>
+										<a
+											style={{ color: "inherit" }}
+											href={o.url}
+											target="_blank"
+											rel="noreferrer"
+										>
+											{o.source} · {o.date}
+										</a>{" "}
+										· {o.code} ({o.region}) {o.terms}
+									</p>
+								))}
+								{supported && !!published.length && (
+									<label>
+										<input
+											disabled={busy}
+											type="checkbox"
+											checked={eligible}
+											onChange={(e) => setEligible(e.target.checked)}
+										/>
+										Include these public offers. I meet the terms.
+									</label>
+								)}
+								{supported && (
+									<Assistant
+										key={region}
+										region={region}
+										offers={publicOffers}
+										disabled={busy}
+										accept={(offers) => {
+											setOffers(offers);
+											setEligible(false);
+										}}
+									/>
+								)}
+							</details>
 						</div>
 					</section>
 				);
@@ -233,7 +237,8 @@ export default defineContentScript({
 			if (manual) wrapper.focus();
 		}
 		browser.runtime.onMessage.addListener((message) => {
-			if (message?.type === "open") void open(true);
+			if (message?.type === "open")
+				return open(true).then(() => host?.isConnected ?? false);
 		});
 		void open(false);
 	},
