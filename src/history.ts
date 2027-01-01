@@ -2,6 +2,7 @@ import { normalize, type Result } from "./engine";
 export type Entry = {
 	id: string;
 	site: string;
+	region?: string;
 	date: number;
 	currency: string;
 	digits: number;
@@ -61,6 +62,8 @@ export function parseData(raw: unknown): Data {
 			typeof id !== "string" ||
 			!/^[a-f0-9]{64}$/.test(id) ||
 			!domain(site) ||
+			(item.region !== undefined &&
+				(typeof item.region !== "string" || !/^[A-Z]{2}$/.test(item.region))) ||
 			!natural(date) ||
 			date > Date.now() + 60000 ||
 			!natural(due) ||
@@ -85,6 +88,7 @@ export function parseData(raw: unknown): Data {
 		if (seen.has(id)) continue;
 		seen.add(id);
 		clean.push({
+			...(item.region ? { region: item.region } : {}),
 			id,
 			site,
 			date,
@@ -108,6 +112,7 @@ export async function makeEntry(
 	site: string,
 	mode: Entry["mode"],
 	result: Result,
+	region?: string,
 ): Promise<Entry | undefined> {
 	const { base, final, tried } = result;
 	if (!domain(site) || !base || !final || !tried.length) return;
@@ -127,6 +132,7 @@ export async function makeEntry(
 		id,
 		site,
 		date: Date.now(),
+		...(region?.length === 2 ? { region } : {}),
 		mode,
 		currency: base.currency,
 		digits: base.digits,

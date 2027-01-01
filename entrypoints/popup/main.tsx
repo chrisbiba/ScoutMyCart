@@ -54,7 +54,11 @@ async function init() {
 					target: { tabId: tab.id },
 					files: ["/content-scripts/panel.js"],
 				});
-				await browser.tabs.sendMessage(tab.id, { type: "open" });
+				const opened = await browser.tabs.sendMessage(tab.id, { type: "open" });
+				if (opened === false) {
+					setNotice("This store is excluded. Change it in Dashboard.");
+					return;
+				}
 				window.close();
 			} catch {
 				setNotice("Open an HTTPS checkout or try the offline demo.");

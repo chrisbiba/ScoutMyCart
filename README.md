@@ -18,7 +18,8 @@ offline. Use `npm run zip` to package the extension.
 
 Local successes, personal codes and reviewed public offers are independent.
 The initial catalog covers [NEW20 for eligible first orders](https://information.iherb.com/hc/en-us/articles/40675330600724-New-Customer-Discount-Information)
-in the US and Canada. This is published information, with no live checkout validation.
+in the US and Canada and [WELCOME10 at Everloom](https://everloom.uk/) for first UK orders.
+These are published offers with no live checkout validation.
 Open Sources, enter the country code and review eligibility before including offers.
 
 A merchant can opt in with `<link rel="scoutmycart" href="/.well-known/scoutmycart.json">`.
