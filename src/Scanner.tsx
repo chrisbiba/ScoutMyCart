@@ -1,0 +1,97 @@
+import { useState, useRef } from "react";
+import { scan, type Store, type Candidate, type Result } from "./engine";
+export function Scanner({
+	store,
+	codes,
+	cart,
+	onBusy,
+}: {
+	store: Store;
+	codes: Candidate[];
+	cart: string;
+	onBusy: (busy: boolean) => void;
+}) {
+	const controller = useRef<AbortController | null>(null);
+	const [busy, setBusy] = useState(false);
+	const [message, setMessage] = useState("");
+	const [result, setResult] = useState<Result>();
+	async function start(mode: "Quick" | "Deep") {
+		if (controller.current) return;
+		controller.current = new AbortController();
+		onBusy(true);
+		setBusy(true);
+		setResult(undefined);
+		setMessage("Reading total…");
+		const outcome = await scan(cart, store, {
+			codes,
+			mode,
+			signal: controller.current.signal,
+			progress: (code, state) => setMessage(`${code} · ${state}`),
+		});
+		setResult(outcome);
+		setBusy(false);
+		onBusy(false);
+		controller.current = null;
+	}
+	const { base, final } = result ?? {};
+	const format = (value: number) =>
+		new Intl.NumberFormat("en-IE", {
+			style: "currency",
+			currency: base?.currency ?? "EUR",
+		}).format(value / 10 ** (base?.digits ?? 2));
+	return (
+		<aside
+			aria-label="ScoutMyCart"
+			className="my-6 rounded-xl border border-neutral-600 p-4"
+		>
+			<strong>ScoutMyCart</strong>
+			<div className="my-3 flex flex-wrap gap-2">
+				{busy ? (
+					<button
+						type="button"
+						onClick={() => {
+							controller.current?.abort();
+							setMessage("Settling checkout…");
+						}}
+					>
+						Stop &amp; Keep Best
+					</button>
+				) : (
+					<>
+						<button type="button" onClick={() => start("Quick")}>
+							Quick
+						</button>
+						<button type="button" onClick={() => start("Deep")}>
+							Deep
+						</button>
+					</>
+				)}
+			</div>
+			<div aria-live="polite">
+				{busy
+					? message
+					: result && (
+							<>
+								<p>
+									{result.warning ??
+										{
+											saved: "Best verified",
+											stopped: "Stopped",
+											empty: "No candidates",
+											unchanged: "No savings",
+											uncertain: "Check checkout",
+										}[result.state]}{" "}
+									· {result.tried.length} attempts
+								</p>
+								{base && final && (
+									<p>
+										{format(base.due)} → {format(final.due)} · Saved{" "}
+										{format(base.due - final.due)}
+									</p>
+								)}
+							</>
+						)}
+			</div>
+		</aside>
+	);
+}
