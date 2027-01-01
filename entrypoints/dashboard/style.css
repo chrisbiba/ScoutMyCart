@@ -34,3 +34,13 @@ select {
 	padding: 6px;
 	border-radius: 6px;
 }
+header {
+	flex-wrap: wrap;
+	gap: 12px;
+}
+button {
+	max-width: calc(100% - 8px);
+}
+.cards {
+	grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+}

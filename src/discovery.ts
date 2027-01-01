@@ -29,11 +29,16 @@ export function candidates(
 	input: string,
 	offers: Offer[],
 ) {
+	const terms = new Map(
+		offers.filter((x) => x.source === "Merchant feed").map((x) => [x.code, x]),
+	);
 	return normalize([
 		...memory,
 		...input.split(/[\s,]+/).map((code) => ({ code })),
 		...offers,
-	]).slice(0, 40);
+	])
+		.slice(0, 40)
+		.map((candidate) => terms.get(candidate.code) ?? candidate);
 }
 export function parseOffers(
 	raw: unknown,
