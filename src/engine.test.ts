@@ -138,3 +138,18 @@ test("reads exact minor units with an independent currency", () => {
 		expect(() => minor(raw, "EUR", 2)).toThrow();
 	expect(() => minor("$1.99", "", 2)).toThrow();
 });
+
+test("never treats a previously rejected code as an owned discount", async () => {
+	const { store, changes } = fixture();
+	const change = store.change;
+	store.change = async (...args) => {
+		const next = await change(...args);
+		return args[1] === "OTHER"
+			? { ...next, offers: ["PAIR", "EXPIRED"] }
+			: next;
+	};
+	expect(
+		(await scan("unexpected", store, options("EXPIRED OTHER"))).state,
+	).toBe("uncertain");
+	expect(changes).toEqual(["apply EXPIRED", "apply OTHER"]);
+});
