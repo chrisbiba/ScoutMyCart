@@ -47,11 +47,19 @@ function controls() {
 		input.type !== "text" ||
 		input.disabled ||
 		input.readOnly ||
-		input.autocomplete.startsWith("cc-")
+		!["", "on", "off"].includes(
+			(input.getAttribute("autocomplete") ?? "").trim().toLowerCase(),
+		)
 	)
 		throw Error("Coupon entry unavailable");
 	const apply = one(root, action);
-	if (!(apply instanceof HTMLButtonElement) || apply.type !== "button")
+	if (
+		!(apply instanceof HTMLButtonElement) ||
+		apply.type !== "button" ||
+		apply.disabled ||
+		apply.hasAttribute("formaction") ||
+		apply.hasAttribute("data-remove-coupon")
+	)
 		throw Error("Unsafe coupon action");
 	return {
 		root,
@@ -64,6 +72,12 @@ function controls() {
 function read(): Snapshot {
 	const { root, total, shipping } = controls();
 	const currency = root.dataset.currency ?? total.dataset.currency ?? "";
+	if (
+		[total, shipping].some(
+			(el) => el.dataset.currency && el.dataset.currency !== currency,
+		)
+	)
+		throw Error("Conflicting currency");
 	const digits = new Intl.NumberFormat("en", {
 		style: "currency",
 		currency,
