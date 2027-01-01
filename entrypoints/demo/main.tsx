@@ -1,11 +1,16 @@
 import { createRoot } from "react-dom/client";
 import { Scanner } from "../../src/Scanner";
 import type { Store } from "../../src/engine";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { applyOffer, invoice } from "../../src/demo";
 import "../../src/base.css";
 const euro = (amount: number) => `€${(amount / 100).toFixed(2)}`;
 function Demo() {
+	useEffect(() => {
+		void browser.storage.local
+			.get("light")
+			.then(({ light }) => document.body.classList.toggle("light", !!light));
+	}, []);
 	const [active, setActive] = useState(["PAIR"]);
 	const [code, setCode] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -71,15 +76,23 @@ function Demo() {
 			<p className="text-emerald-300">Offline demo · Alder Goods</p>
 			<h1>Checkout</h1>
 			<p className="my-4">Two trail packs · €152.72</p>
+			<p>
+				Automatic discount · {active.includes("PAIR") ? "−€63.74" : "Inactive"}
+			</p>
 			<p>Offers · {active.join(" + ")}</p>
 			<p>Subtotal · {euro(subtotal)}</p>
+			{subtotal + shipping > due && (
+				<p>Coupon · −{euro(subtotal + shipping - due)}</p>
+			)}
 			<p>Delivery · {euro(shipping)}</p>
 			<h2 className="my-4 text-2xl">
 				Total <output>{euro(due)}</output>
 			</h2>
+			<Scanner store={store} codes={codes} cart="demo" onBusy={setScanning} />
 			<div key={revision} className="flex flex-wrap gap-2">
 				<input
 					aria-label="Coupon"
+					className="min-w-0 flex-1"
 					placeholder="Coupon"
 					value={code}
 					disabled={busy || scanning}
@@ -102,7 +115,6 @@ function Demo() {
 			>
 				Reset demo
 			</button>
-			<Scanner store={store} codes={codes} cart="demo" onBusy={setScanning} />
 		</section>
 	);
 }

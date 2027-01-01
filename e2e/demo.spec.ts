@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { chromium, expect, test } from "@playwright/test";
 test("loads MV3 and recalculates offline", async () => {
-	const path = resolve(".output/chrome-mv3");
+	const path = resolve(process.env.SCOUT_EXTENSION ?? ".output/chrome-mv3");
 	const context = await chromium.launchPersistentContext("", {
 		channel: "chromium",
 		chromiumSandbox: true,
@@ -43,6 +43,8 @@ test("loads MV3 and recalculates offline", async () => {
 			timeout: 20000,
 		});
 		await expect(demo.locator("output")).toHaveText("€80.09");
+		await demo.getByText("Attempt details").click();
+		await expect(demo.getByText(/BIG30 · Incompatible/)).toBeVisible();
 		await expect(demo.getByText(/Saved €15.79/)).toBeVisible();
 		const dashboard = await context.newPage();
 		await dashboard.goto(new URL("/dashboard.html", worker.url()).href);

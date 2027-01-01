@@ -16,6 +16,7 @@ export function Scanner({
 	const controller = useRef<AbortController | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState("");
+	const [attempts, setAttempts] = useState<string[]>([]);
 	const [result, setResult] = useState<Result>();
 	async function start(mode: "Quick" | "Deep") {
 		if (controller.current) return;
@@ -23,6 +24,8 @@ export function Scanner({
 		onBusy(true);
 		setBusy(true);
 		setResult(undefined);
+		setAttempts([]);
+		let count = 0;
 		setMessage("Reading total…");
 		const active = controller.current;
 		const initial = location.href;
@@ -55,7 +58,13 @@ export function Scanner({
 					codes,
 					mode,
 					signal: active.signal,
-					progress: (code, state) => setMessage(`${code} · ${state}`),
+					progress: (code, state) => {
+						if (state === "Checking") count++;
+						const row = `#${count} · ${code} · ${state}`;
+						setMessage(row);
+						if (state !== "Checking")
+							setAttempts((previous) => [...previous, row]);
+					},
 				});
 			})
 			.catch(() => denied("Exclusive checkout access unavailable."));
@@ -129,6 +138,16 @@ export function Scanner({
 							</>
 						)}
 			</div>
+			{!busy && result && attempts.length > 0 && (
+				<details>
+					<summary>Attempt details</summary>
+					<ol>
+						{attempts.map((row) => (
+							<li key={row}>{row}</li>
+						))}
+					</ol>
+				</details>
+			)}
 		</aside>
 	);
 }

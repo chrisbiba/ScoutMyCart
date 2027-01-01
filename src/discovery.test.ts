@@ -50,3 +50,23 @@ test("only accepts scoped public offers", async () => {
 		mock.mockRestore();
 	}
 });
+test("remembered codes retain current merchant combination rules", () => {
+	const approved = parseOffers(
+		[
+			{
+				code: "ITEM",
+				region: "US",
+				terms: "Can combine with shipping",
+				group: "item",
+				stackable: true,
+				url: "https://shop.example/deals",
+			},
+		],
+		"US",
+		"https://shop.example",
+		"Merchant feed",
+	);
+	expect(candidates([{ code: "ITEM" }], "item", approved)).toMatchObject([
+		{ code: "ITEM", stackable: true, group: "item" },
+	]);
+});
