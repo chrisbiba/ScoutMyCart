@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: macos-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
         with:
@@ -15,5 +15,5 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run lint && npm run typecheck && npm test
       - run: npm run build && npm run zip
-      - run: npx --no-install playwright install --with-deps chromium
+      - run: npx --no-install playwright install chromium
       - run: npm run e2e
