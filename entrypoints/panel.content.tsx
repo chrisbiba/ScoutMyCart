@@ -1,3 +1,4 @@
+import { Assistant } from "../src/Assistant";
 import { makeEntry } from "../src/history";
 import { loadData } from "../src/local";
 import { createRoot } from "react-dom/client";
@@ -130,7 +131,11 @@ export default defineContentScript({
 										onResult={async (mode, result) => {
 											const item = await makeEntry(
 												location.hostname,
-												mode,
+												mode === "Deep" &&
+													eligible &&
+													publicOffers.some((o) => o.source === "Web search")
+													? "AI"
+													: mode,
 												result,
 											);
 											if (item)
@@ -202,6 +207,16 @@ export default defineContentScript({
 												Include these public offers. I meet the terms.
 											</label>
 										)}
+										<Assistant
+											key={region}
+											region={region}
+											offers={publicOffers}
+											disabled={busy}
+											accept={(offers) => {
+												setOffers(offers);
+												setEligible(false);
+											}}
+										/>
 									</details>
 								</>
 							) : (
