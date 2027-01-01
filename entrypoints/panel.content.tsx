@@ -1,3 +1,5 @@
+import { makeEntry } from "../src/history";
+import { loadData } from "../src/local";
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { Scanner } from "../src/Scanner";
@@ -16,6 +18,9 @@ export default defineContentScript({
 				host.focus();
 				return;
 			}
+			const data = await loadData();
+			if (data.excluded.includes(location.hostname)) return;
+			const prefs = await browser.storage.local.get("light");
 			let supported = true;
 			try {
 				await checkout.read();
@@ -23,12 +28,10 @@ export default defineContentScript({
 				supported = false;
 			}
 			if (!supported && !manual) return;
-			const prefs = await browser.storage.local.get(["light", "excluded"]);
-			if (
-				Array.isArray(prefs.excluded) &&
-				prefs.excluded.includes(location.hostname)
-			)
-				return;
+			const memory = data.entries
+				.filter((x) => x.site === location.hostname && x.saved > 0)
+				.sort((a, b) => b.date - a.date)
+				.flatMap((x) => x.codes.map((code) => ({ code })));
 			if (host?.isConnected) return;
 			const wrapper = document.createElement("div");
 			host = wrapper;
@@ -55,7 +58,10 @@ export default defineContentScript({
 				const [mini, setMini] = useState(false);
 				const [busy, setBusy] = useState(false);
 				const [text, setText] = useState("");
-				const codes = normalize(text.split(/[\s,]+/).map((code) => ({ code })));
+				const codes = normalize([
+					...memory,
+					...text.split(/[\s,]+/).map((code) => ({ code })),
+				]);
 				return (
 					<section className={prefs.light ? "light" : ""}>
 						<header>
@@ -91,6 +97,18 @@ export default defineContentScript({
 										codes={codes}
 										cart={location.origin}
 										onBusy={setBusy}
+										onResult={async (mode, result) => {
+											const item = await makeEntry(
+												location.hostname,
+												mode,
+												result,
+											);
+											if (item)
+												await browser.runtime.sendMessage({
+													type: "save",
+													item,
+												});
+										}}
 									/>
 								</>
 							) : (

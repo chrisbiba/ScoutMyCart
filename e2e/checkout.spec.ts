@@ -91,7 +91,17 @@ for (const [name, root, field, action, price] of layouts)
 			await page.keyboard.type("PUBLIC");
 			await page.keyboard.press("Tab");
 			await page.keyboard.press("Enter");
+
 			await expect(page.locator("b")).toHaveText("86,99 €", { timeout: 10000 });
+			const dashboard = await context.newPage();
+			await dashboard.goto(new URL("/dashboard.html", worker.url()).href);
+			await expect(dashboard.getByText("Discovered · EUR 8.89")).toBeVisible({
+				timeout: 8000,
+			});
+			await dashboard.getByText("Confirm purchase").click();
+			await expect(
+				dashboard.getByText("EUR 8.89", { exact: true }),
+			).toBeVisible();
 			expect(
 				await page.locator("form").getAttribute("data-touched"),
 			).toBeNull();

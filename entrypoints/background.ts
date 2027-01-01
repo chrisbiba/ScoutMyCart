@@ -1,4 +1,14 @@
+import { record } from "../src/history";
+import { update } from "../src/local";
 export default defineBackground(() => {
+	browser.runtime.onMessage.addListener((message, sender) => {
+		if (
+			message?.type === "save" &&
+			sender.url &&
+			new URL(sender.url).hostname === message.item?.site
+		)
+			return update((data) => record(data, message.item)).then(() => true);
+	});
 	browser.permissions.onRemoved.addListener(async () => {
 		const registered = await browser.scripting.getRegisteredContentScripts();
 		for (const entry of registered)

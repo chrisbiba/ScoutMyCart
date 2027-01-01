@@ -5,10 +5,12 @@ export function Scanner({
 	codes,
 	cart,
 	onBusy,
+	onResult,
 }: {
 	store: Store;
 	codes: Candidate[];
 	cart: string;
+	onResult?: (mode: "Quick" | "Deep", result: Result) => Promise<void>;
 	onBusy: (busy: boolean) => void;
 }) {
 	const controller = useRef<AbortController | null>(null);
@@ -29,6 +31,11 @@ export function Scanner({
 			progress: (code, state) => setMessage(`${code} · ${state}`),
 		});
 		setResult(outcome);
+		try {
+			await onResult?.(mode, outcome);
+		} catch {
+			setResult({ ...outcome, warning: "Local history could not be saved." });
+		}
 		setBusy(false);
 		onBusy(false);
 		controller.current = null;

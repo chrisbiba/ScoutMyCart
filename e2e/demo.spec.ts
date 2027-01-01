@@ -34,6 +34,18 @@ test("loads MV3 and recalculates offline", async () => {
 		});
 		await expect(demo.locator("output")).toHaveText("€80.09");
 		await expect(demo.getByText(/Saved €15.79/)).toBeVisible();
+		await popup.goto(new URL("/dashboard.html", worker.url()).href);
+		await expect(popup.getByText(/No scans/)).toBeVisible();
+		await popup.getByText("View More").click();
+		await popup.getByLabel("Store domain").fill("shop.example");
+		await popup.getByText("Toggle favorite").click();
+		await expect(popup.getByText("Remove shop.example")).toBeVisible();
+		await popup.reload();
+		await expect(popup.getByText("Remove shop.example")).toBeVisible();
+		await popup.getByText("Reset", { exact: true }).click();
+		await popup.getByText(/Erase local history/).click();
+		await expect(popup.getByText(/Reset complete/)).toBeVisible();
+		await expect(popup.getByText("Remove shop.example")).toHaveCount(0);
 		expect(requests).toEqual([]);
 	} finally {
 		await context.close();
