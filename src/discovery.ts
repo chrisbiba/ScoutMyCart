@@ -1,0 +1,120 @@
+import { normalize, type Candidate } from "./engine";
+export type Offer = Candidate & {
+	region: string;
+	terms: string;
+	url: string;
+	date: string;
+	source: "Merchant feed" | "Official help" | "Web search";
+};
+export function bundled(site: string, region: string): Offer[] {
+	if (
+		!["www.iherb.com", "iherb.com", "ca.iherb.com"].includes(site) ||
+		!["US", "CA"].includes(region)
+	)
+		return [];
+	return [
+		{
+			code: "NEW20",
+			region,
+			terms:
+				"First order only. 20% off eligible items before tax and shipping. Exclusions apply.",
+			url: "https://information.iherb.com/hc/en-us/articles/40675330600724-New-Customer-Discount-Information",
+			date: "2027-01-01",
+			source: "Official help",
+		},
+	];
+}
+export function candidates(
+	memory: Candidate[],
+	input: string,
+	offers: Offer[],
+) {
+	return normalize([
+		...memory,
+		...input.split(/[\s,]+/).map((code) => ({ code })),
+		...offers,
+	]).slice(0, 40);
+}
+export function parseOffers(
+	raw: unknown,
+	region: string,
+	origin: string,
+	source: Offer["source"],
+): Offer[] {
+	if (!Array.isArray(raw) || raw.length > 40)
+		throw Error("Invalid public offer list");
+	return raw.flatMap((o) => {
+		if (
+			!o ||
+			typeof o.code !== "string" ||
+			!/^[A-Z0-9][A-Z0-9_-]{0,63}$/.test(o.code) ||
+			!["*", region].includes(o.region) ||
+			typeof o.terms !== "string" ||
+			!o.terms.trim() ||
+			o.terms.length > 300 ||
+			typeof o.url !== "string" ||
+			o.url.length > 500 ||
+			!URL.canParse(o.url)
+		)
+			return [];
+		const url = new URL(o.url);
+		if (
+			url.protocol !== "https:" ||
+			url.origin !== origin ||
+			url.username ||
+			url.password ||
+			url.search ||
+			url.hash
+		)
+			return [];
+		if (o.expires && !(Date.parse(o.expires) > Date.now())) return [];
+		const group = ["shipping", "item", "order"].includes(o.group)
+			? o.group
+			: undefined;
+		return [
+			{
+				code: o.code,
+				source,
+				url: url.href,
+				region: o.region,
+				terms: o.terms,
+				date: new Date().toISOString().slice(0, 10),
+				group,
+				stackable:
+					source === "Merchant feed" && !!group && o.stackable === true,
+			},
+		];
+	});
+}
+export async function merchantFeed(origin: string, region: string) {
+	const response = await fetch(`${origin}/.well-known/scoutmycart.json`, {
+		credentials: "omit",
+		referrerPolicy: "no-referrer",
+		redirect: "error",
+		cache: "no-store",
+		signal: AbortSignal.timeout(6000),
+	});
+	if (
+		!response.ok ||
+		!response.headers.get("content-type")?.startsWith("application/json")
+	)
+		throw Error("Feed unavailable");
+	const reader = response.body?.getReader();
+	if (!reader) throw Error("No response");
+	const decoder = new TextDecoder();
+	let size = 0,
+		text = "";
+	while (true) {
+		const chunk = await reader.read();
+		if (chunk.done) break;
+		size += chunk.value.byteLength;
+		if (size > 65536) {
+			await reader.cancel();
+			throw Error("Oversize feed");
+		}
+		text += decoder.decode(chunk.value, { stream: true });
+	}
+	const data = JSON.parse(text + decoder.decode());
+	if (data.allowCouponTesting !== true) throw Error("No permission");
+	return parseOffers(data.offers, region, origin, "Merchant feed");
+}
