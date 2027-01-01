@@ -27,7 +27,13 @@ const layouts = [
 ] as const;
 test("no mandatory host access", () => {
 	const manifest = JSON.parse(
-		readFileSync(".output/chrome-mv3/manifest.json", "utf8"),
+		readFileSync(
+			join(
+				process.env.SCOUT_EXTENSION ?? ".output/chrome-mv3",
+				"manifest.json",
+			),
+			"utf8",
+		),
 	);
 	expect(manifest.host_permissions ?? []).toEqual([]);
 	expect(manifest.content_scripts ?? []).toEqual([]);
@@ -35,7 +41,9 @@ test("no mandatory host access", () => {
 for (const [name, root, field, action, price] of layouts)
 	test(name, async () => {
 		const path = test.info().outputPath("extension");
-		cpSync(".output/chrome-mv3", path, { recursive: true });
+		cpSync(process.env.SCOUT_EXTENSION ?? ".output/chrome-mv3", path, {
+			recursive: true,
+		});
 		const file = join(path, "manifest.json");
 		const manifest = JSON.parse(readFileSync(file, "utf8"));
 		// Simulate one explicit grant without interacting with browser permission dialogs.
@@ -72,6 +80,7 @@ for (const [name, root, field, action, price] of layouts)
  form.onfocusin=()=>form.dataset.touched='yes'
  const summary=document.querySelector('section')
  summary.querySelector('button').onclick=()=>{
+ localStorage.setItem('calls',String(1+Number(localStorage.getItem('calls'))))
  if(summary.querySelector('input').value!=='PUBLIC')return
  summary.setAttribute('aria-busy','true')
  summary.dataset.revision='2'
@@ -85,6 +94,21 @@ for (const [name, root, field, action, price] of layouts)
 			);
 			await page.goto("https://merchant.test/checkout");
 			await expect(page.locator('body > div[tabindex="0"]')).toHaveCount(1);
+			const panel = page.locator('body > div[tabindex="0"]');
+			await expect(panel).toHaveCSS("position", "relative");
+			expect(
+				await panel.evaluate(
+					(el) =>
+						el.getBoundingClientRect().bottom <=
+						(document.querySelector("section")?.getBoundingClientRect().top ??
+							0),
+				),
+			).toBeTruthy();
+			await page.addStyleTag({ content: "section,form{max-width:640px}" });
+			await page.setViewportSize({ width: 1280, height: 800 });
+			await expect(panel).toHaveCSS("position", "fixed");
+			await page.setViewportSize({ width: 360, height: 600 });
+			await expect(panel).toHaveCSS("position", "relative");
 			await page.locator('body > div[tabindex="0"]').focus();
 			for (const key of ["Tab", "Enter", "Enter", "Tab", "Tab"])
 				await page.keyboard.press(key);
@@ -92,7 +116,27 @@ for (const [name, root, field, action, price] of layouts)
 			await page.keyboard.press("Tab");
 			await page.keyboard.press("Enter");
 
+			await panel.focus();
+			await page.keyboard.press("Tab");
+			await page.keyboard.press("Enter");
+			const session = await context.newCDPSession(page);
+			const accessibility = await session.send("Accessibility.getFullAXTree");
+			expect(
+				accessibility.nodes.some((n) => n.name?.value === "Expand · Scanning"),
+			).toBeTruthy();
+			if (name === "Generic") {
+				const targets = await session.send("Target.getTargets");
+				const sw = targets.targetInfos.find(
+					(t) => t.type === "service_worker" && t.url === worker.url(),
+				);
+				if (!sw) throw Error("Missing extension worker");
+				await session.send("Target.closeTarget", { targetId: sw.targetId });
+			}
+			await session.detach();
 			await expect(page.locator("b")).toHaveText("86,99 €", { timeout: 10000 });
+			expect(await page.evaluate(() => localStorage.getItem("calls"))).toBe(
+				"1",
+			);
 			const dashboard = await context.newPage();
 			await dashboard.goto(new URL("/dashboard.html", worker.url()).href);
 			await expect(dashboard.getByText("Discovered · EUR 8.89")).toBeVisible({
@@ -105,6 +149,30 @@ for (const [name, root, field, action, price] of layouts)
 			expect(
 				await page.locator("form").getAttribute("data-touched"),
 			).toBeNull();
+			if (name === "Generic") {
+				await page.bringToFront();
+				await page.reload();
+				await expect(panel).toBeVisible();
+				await panel.focus();
+				for (const key of ["Tab", "Tab", "Tab"]) await page.keyboard.press(key);
+				await page.keyboard.type("PUBLIC");
+				await page.keyboard.press("Tab");
+				await page.keyboard.press("Enter");
+				await expect
+					.poll(() => page.evaluate(() => localStorage.getItem("calls")), {
+						timeout: 10000,
+					})
+					.toBe("2");
+				await page.close();
+				const fresh = await context.newPage();
+				await fresh.route("https://merchant.test/**", (r) =>
+					r.fulfill({ contentType: "text/html", body: "<p>New visit</p>" }),
+				);
+				await fresh.goto("https://merchant.test/checkout");
+				expect(await fresh.evaluate(() => localStorage.getItem("calls"))).toBe(
+					"2",
+				);
+			}
 		} finally {
 			await context.close();
 		}

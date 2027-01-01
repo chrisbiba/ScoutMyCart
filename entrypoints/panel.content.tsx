@@ -1,3 +1,4 @@
+import { positionPanel } from "../src/placement";
 import { Assistant } from "../src/Assistant";
 import { makeEntry } from "../src/history";
 import { loadData } from "../src/local";
@@ -39,8 +40,6 @@ export default defineContentScript({
 			const wrapper = document.createElement("div");
 			host = wrapper;
 			wrapper.tabIndex = 0;
-			wrapper.style.cssText =
-				"all:initial!important;display:block!important;position:relative!important;z-index:2147483647!important;";
 			const shadow = wrapper.attachShadow({ mode: "closed" });
 			const style = document.createElement("style");
 			style.textContent = `
@@ -56,6 +55,7 @@ export default defineContentScript({
 			const mount = document.createElement("div");
 			shadow.append(mount);
 			document.body.prepend(wrapper);
+			positionPanel(wrapper);
 			// biome-ignore lint/correctness/noComponentHookFactories: created once per isolated shadow root
 			function Panel() {
 				const [mini, setMini] = useState(false);

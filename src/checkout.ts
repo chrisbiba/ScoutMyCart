@@ -57,6 +57,13 @@ function controls() {
 		!(apply instanceof HTMLButtonElement) ||
 		apply.type !== "button" ||
 		apply.disabled ||
+		apply.form !== input.form ||
+		(apply.parentElement !== input.parentElement &&
+			!input
+				.closest(
+					"[data-coupon-controls],.field__input-wrapper,.checkout_coupon",
+				)
+				?.contains(apply)) ||
 		apply.hasAttribute("formaction") ||
 		apply.hasAttribute("data-remove-coupon")
 	)
@@ -166,6 +173,8 @@ export const checkout: Store = {
 			if (
 				!(remove instanceof HTMLButtonElement) ||
 				remove.type !== "button" ||
+				remove.hasAttribute("formaction") ||
+				remove === apply ||
 				remove.disabled
 			)
 				throw Error("Cannot safely remove trial");
