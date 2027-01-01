@@ -123,7 +123,12 @@ async function execute(
 			const next = verify(await store.change(action, code, current), start);
 			if (
 				next.revision === current.revision ||
-				next.offers.some((x) => !start.offers.includes(x) && !owned.has(x))
+				next.offers.some(
+					(x) =>
+						!current.offers.includes(x) &&
+						!start.offers.includes(x) &&
+						!(action === "apply" && x === code),
+				)
 			)
 				throw Error("Unrecognized checkout response");
 			current = next;
@@ -131,6 +136,7 @@ async function execute(
 		}
 		async function restore(target: Snapshot) {
 			for (const code of current.offers) {
+				if (!current.offers.includes(code)) continue;
 				if (!target.offers.includes(code)) await change("remove", code);
 			}
 			for (const code of target.offers) {

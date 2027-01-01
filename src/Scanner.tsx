@@ -24,12 +24,42 @@ export function Scanner({
 		setBusy(true);
 		setResult(undefined);
 		setMessage("Reading total…");
-		const outcome = await scan(cart, store, {
-			codes,
-			mode,
-			signal: controller.current.signal,
-			progress: (code, state) => setMessage(`${code} · ${state}`),
+		const active = controller.current;
+		const initial = location.href;
+		let navigated = false;
+		function leave() {
+			navigated = true;
+			active.abort();
+		}
+		window.addEventListener("pagehide", leave);
+		const guarded: Store = {
+			...store,
+			async change(action, code, before) {
+				if (navigated || location.href !== initial)
+					throw Error("Navigation interrupted checkout");
+				return store.change(action, code, before);
+			},
+		};
+		const denied = (warning: string): Result => ({
+			state: "uncertain",
+			tried: [],
+			warning,
 		});
+		const outcome = await navigator.locks
+			.request("scoutmycart-scan", { ifAvailable: true }, async (lock) => {
+				if (!lock)
+					return denied(
+						"A scan is running in another tab. Wait for it to finish.",
+					);
+				return scan(cart, guarded, {
+					codes,
+					mode,
+					signal: active.signal,
+					progress: (code, state) => setMessage(`${code} · ${state}`),
+				});
+			})
+			.catch(() => denied("Exclusive checkout access unavailable."));
+		window.removeEventListener("pagehide", leave);
 		setResult(outcome);
 		try {
 			await onResult?.(mode, outcome);
