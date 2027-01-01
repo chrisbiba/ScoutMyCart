@@ -8,7 +8,7 @@ export function Assistant({
 }: {
 	region: string;
 	offers: Offer[];
-	accept: (offers: Offer[]) => void;
+	accept: (offers: Offer[], ranking: boolean) => void;
 	disabled: boolean;
 }) {
 	const [provider, select] = useState("chatgpt");
@@ -38,6 +38,7 @@ export function Assistant({
 					[...offers].sort(
 						(a, b) => order.indexOf(a.code) - order.indexOf(b.code),
 					),
+					true,
 				);
 				setMessage("Ranked. Review terms and select Deep.");
 			} else {
@@ -47,10 +48,10 @@ export function Assistant({
 					location.origin,
 					"Web search",
 				);
-				accept([
-					...offers.filter((o) => o.source !== "Web search"),
-					...results,
-				]);
+				accept(
+					[...offers.filter((o) => o.source !== "Web search"), ...results],
+					false,
+				);
 				setMessage(
 					results.length
 						? "Review sources, confirm eligibility and select Deep."

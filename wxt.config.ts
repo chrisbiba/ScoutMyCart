@@ -2,6 +2,7 @@ import { defineConfig } from "wxt";
 import tailwind from "@tailwindcss/vite";
 export default defineConfig({
 	modules: ["@wxt-dev/module-react"],
+	webExt: { disabled: true },
 	manifest: {
 		name: "ScoutMyCart",
 		permissions: ["storage", "activeTab", "scripting"],

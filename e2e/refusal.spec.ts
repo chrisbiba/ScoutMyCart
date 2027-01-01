@@ -4,7 +4,9 @@ import { join } from "node:path";
 
 test("unsafe checkouts stay untouched even on manual activation", async () => {
 	const path = test.info().outputPath("isolated");
-	cpSync(".output/chrome-mv3", path, { recursive: true });
+	cpSync(process.env.SCOUT_EXTENSION ?? ".output/chrome-mv3", path, {
+		recursive: true,
+	});
 	const file = join(path, "manifest.json");
 	const manifest = JSON.parse(readFileSync(file, "utf8"));
 	manifest.host_permissions = ["https://merchant.test/*"];
@@ -27,6 +29,7 @@ test("unsafe checkouts stay untouched even on manual activation", async () => {
 		const fixtures = [
 			'<button type="submit">Continue</button>',
 			normal + input,
+			normal.replace(apply, `<div>${apply}</div>`),
 			normal.replace(
 				"data-shipping-total",
 				'data-shipping-total data-currency="USD"',
